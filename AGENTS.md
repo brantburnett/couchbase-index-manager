@@ -52,6 +52,13 @@ Always verify behavior changes against a real cluster, not only with unit tests.
   Pass the proxy CA as a BuildKit secret: `CA_BUNDLE=/path/to/ca.crt ./env/smoke-test.sh`, or
   `docker build --secret id=ca_bundle,src=/path/to/ca.crt .`. The Dockerfile sets `NODE_EXTRA_CA_CERTS`
   only when the secret is present.
+- The published image is multi-platform (amd64, arm64). CI builds arm64 under QEMU, where Node.js 26 has
+  crashed intermittently with SIGILL during `npm ci`. The Dockerfile therefore runs the `build` and `deps`
+  stages on `$BUILDPLATFORM`, and installs the target's packages with `npm ci --ignore-scripts --cpu`. Only
+  file copies run for the target platform. Keep Node.js out of target-platform `RUN` steps.
+- To test arm64 locally, register QEMU (`docker run --privileged --rm tonistiigi/binfmt --install arm64`;
+  first mount binfmt_misc at `/proc/sys/fs/binfmt_misc` if it is not mounted), then
+  `docker buildx build --platform linux/amd64,linux/arm64 -t <tag> .` and `docker run --platform linux/arm64 <tag> --version`.
 - Compose `command:` blocks wrap scripts in `bash -c "..."`. A literal `"` inside must be written `\"`,
   or it ends the outer string. Use `curl -f` in retry loops, or HTTP errors count as success.
 
