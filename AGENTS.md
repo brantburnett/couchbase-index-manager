@@ -17,7 +17,7 @@ npm ci
 npm run build    # tsc for both packages
 npm run lint     # eslint for both packages, then markdownlint on all *.md
 npm test         # jest (library package only)
-npm audit        # should report 0 vulnerabilities
+npm audit --omit=dev   # runtime dependencies, should report 0 vulnerabilities
 ```
 
 Set `NX_NO_CLOUD=true` where outbound network is restricted. Lerna 10 otherwise attempts to reach
@@ -75,9 +75,14 @@ Always verify behavior changes against a real cluster, not only with unit tests.
 - TypeScript is pinned to `~6.0`, because `typescript-eslint` supports `<6.1.0`. Check its peer range
   before upgrading TypeScript.
 - Babel 8 (Jest transform only) requires Node `>=22.18` for development.
-- Root `package.json` `overrides` pin patched `tar`, `glob`, `minimatch`, `semver`, and `katex` for
-  transitive dependencies of couchbase (`cmake-js`), lerna, jest, and markdownlint. Remove each one once
-  upstream ships a fixed range, then re-run `npm audit`, the build, the tests, and the smoke test.
+- Root `package.json` `overrides` pin patched `glob`, `minimatch`, `semver`, and `katex` for transitive
+  dependencies of lerna, jest, and markdownlint. Patched `tar` is pinned for couchbase's `cmake-js` only.
+  Remove each one once upstream ships a fixed range, then re-run `npm audit`, the build, the tests, and the smoke test.
+- Never override `tar` globally. `tar` 8 changed `tar.x()` without `file` to return a Promise instead of a
+  stream, which breaks `pacote` and `lerna` (they require `tar` 7). Until they support `tar` 8, a full
+  `npm audit` reports `tar` (high) through `lerna`. That is development tooling only; `npm audit --omit=dev` is clean.
+- Before adding an override across a major version, check that every consumer still works with the API it
+  calls. `npm ls <pkg>` lists the consumers.
 - `index-manager.ts` imports the SDK's internal `couchbase/dist/httpexecutor`. Check it still exists after
   every Couchbase SDK upgrade, and run the smoke test (it exercises `/indexStatus` and `/pools/default`).
 

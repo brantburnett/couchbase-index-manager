@@ -37,21 +37,31 @@ check() {
         });' "$2"
 }
 
-echo "Waiting for sample buckets to load..." >&2
-for _ in $(seq 1 120); do
-    if check /pools/default/buckets 'r.filter((b) => /^(beer|travel)-sample$/.test(b.name)).length === 2' &&
-        check /pools/default/tasks '!r.some((t) => t.type === "loadingSampleBucket" && t.status === "running")'; then
-        break
-    fi
-    sleep 5
-done
+# Polls a check every 5 seconds, failing the script if it does not pass in time
+WAIT_ATTEMPTS="${WAIT_ATTEMPTS:-120}"
+wait_for() {
+    local description="$1"; shift
+    echo "Waiting for $description..." >&2
+    for _ in $(seq 1 "$WAIT_ATTEMPTS"); do
+        if "$@"; then
+            return 0
+        fi
+        sleep 5
+    done
+    echo "Timed out waiting for $description" >&2
+    exit 1
+}
 
-echo "Waiting for sample indexes to be ready..." >&2
-for _ in $(seq 1 120); do
-    if check /indexStatus 'r.indexes.length > 0 && r.indexes.every((i) => i.status === "Ready")'; then
-        break
-    fi
-    sleep 5
-done
+samples_loaded() {
+    check /pools/default/buckets 'r.filter((b) => /^(beer|travel)-sample$/.test(b.name)).length === 2' &&
+        check /pools/default/tasks '!r.some((t) => t.type === "loadingSampleBucket" && t.status === "running")'
+}
+
+indexes_ready() {
+    check /indexStatus 'r.indexes.length > 0 && r.indexes.every((i) => i.status === "Ready")'
+}
+
+wait_for "sample buckets to load" samples_loaded
+wait_for "sample indexes to be ready" indexes_ready
 
 echo "Cluster is ready: http://localhost:8091 (Administrator/password)" >&2
