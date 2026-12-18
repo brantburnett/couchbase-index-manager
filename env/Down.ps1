@@ -1,7 +1,7 @@
 Param(
     [string]
     [Parameter(Position=0)]
-    $Version = "4.6.4"
+    $Version = "8.0.0"
 )
 
 if ($Version -match "^(\d+\.)*\d+$") {
@@ -10,4 +10,4 @@ if ($Version -match "^(\d+\.)*\d+$") {
     $env:CBIMAGE = $Version
 }
 
-docker-compose -p cbindexmgr -f $PSScriptRoot\docker-compose.yaml down
+docker compose -p cbindexmgr -f $PSScriptRoot\docker-compose.yaml down -v

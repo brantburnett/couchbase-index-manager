@@ -1,0 +1,45 @@
+# Changes from example/beer-sample: BeersByAbv condition (update), BeersByIbu dropped,
+# BreweriesByAddress num_replica 0 -> 1 (resize), new manual replica index BeersByName (create)
+name: beer_primary
+is_primary: true
+---
+name: BeersByAbv
+index_key:
+- abv
+condition: type = 'beer' AND abv > 0
+num_replica: 0
+---
+name: BeersByIbu
+lifecycle:
+  drop: true
+---
+name: DocsByType
+index_key:
+- type
+---
+name: BreweriesByAddress
+index_key:
+- distinct array p for p in address end
+condition: type = 'brewery'
+num_replica: 1
+---
+name: BeersByName
+index_key:
+- name
+condition: type = 'beer'
+manual_replica: true
+num_replica: 1
+nodes:
+- node1
+- node3
+---
+type: nodeMap
+map:
+  node1: node1.cbindexmgr
+  node2: node2.cbindexmgr
+  node3: node3.cbindexmgr
+---
+name: sg_roleAccess_x1
+index_key:
+- (all (array (`op`.`name`) for `op` in object_pairs((((meta().`xattrs`).`_sync`).`role_access`)) end))
+retain_deleted_xattr: false
