@@ -15,8 +15,30 @@ permissions:
   contents: read
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        # Supported Node.js release lines
+        node-version: [22, 24, 26]
+
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+      - name: Restore
+        run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Test
+        run: npm test
+
   build:
     runs-on: ubuntu-latest
+    needs: test
 
     steps:
       - uses: actions/checkout@v6
@@ -26,11 +48,11 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 24
+          node-version: 26
           registry-url: 'https://registry.npmjs.org'
           cache: 'npm'
       - name: Restore
-        run: npm install
+        run: npm ci
 
       - name: Build
         run: npm run build

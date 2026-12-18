@@ -1,12 +1,14 @@
 {
   "compilerOptions": {
-    "module": "commonjs",
-    "moduleResolution": "node",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
     "esModuleInterop": true,
-    "target": "es2018",
-    "lib": ["es2018"],
+    "target": "es2023",
+    "lib": ["es2023"],
+    "rootDir": "./app",
     "outDir": "./dist",
     "sourceMap": true,
+    "skipLibCheck": true,
     "importHelpers": true,
     "declaration": true,
     "types": ["jest", "jest-extended"],

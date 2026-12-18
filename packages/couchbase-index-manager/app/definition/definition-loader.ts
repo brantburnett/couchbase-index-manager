@@ -26,7 +26,7 @@ function validateConfiguration<T>(validatorSet: ValidatorSet<T>, configuration: 
             }
         } catch (e) {
             throw new Error(
-                `${e} in ${(configuration as any).name || 'unk'}.${new String(key)}`);
+                `${e} in ${(configuration as any).name || 'unk'}.${new String(key)}`, { cause: e });
         }
     }
 
@@ -37,7 +37,7 @@ function validateConfiguration<T>(validatorSet: ValidatorSet<T>, configuration: 
             validatorSet.post_validate.call(configuration);
         } catch (e) {
             throw new Error(
-                `${e} in ${(configuration as any).name || 'unk'}`);
+                `${e} in ${(configuration as any).name || 'unk'}`, { cause: e });
         }
     }
 }

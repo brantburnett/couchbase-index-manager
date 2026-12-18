@@ -13,7 +13,7 @@ Param(
 )
 
 $effectiveParams = @(
-    "-c", "couchbase://node1,node2,node3",
+    "-c", "couchbase://node1.cbindexmgr,node2.cbindexmgr,node3.cbindexmgr",
     "-u", "Administrator",
     "-p", "password"
 )

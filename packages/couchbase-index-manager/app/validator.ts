@@ -1,5 +1,5 @@
 import chalk from 'chalk';
-import { extend, isArrayLike } from 'lodash';
+import { extend } from 'lodash';
 import { DefinitionLoader, IndexDefinition, NodeMap } from './definition';
 import { IndexManager } from './index-manager';
 import { ValidateOptions } from './options';
@@ -12,7 +12,7 @@ export class Validator {
     private options: ValidateOptions;
 
     constructor(path: string | ArrayLike<string>, options?: ValidateOptions) {
-        this.paths = isArrayLike(path) ? Array.from(path) : [path];
+        this.paths = typeof path === 'string' ? [path] : Array.from(path);
         this.options = extend({logger: console}, options);
     }
 
@@ -39,6 +39,11 @@ export class Validator {
         nodeMap.apply(definitions);
 
         for (const definition of definitions) {
+            if (definition.lifecycle?.drop) {
+                // Definitions which only drop an index have no keys to validate
+                continue;
+            }
+
             const statement = definition.getCreateStatement(
                 manager.bucketName, '__cbim_validate');
 
@@ -50,7 +55,7 @@ export class Validator {
                 await manager.getQueryPlan(statement);
             } catch (e) {
                 throw new Error(
-                    `Invalid index definition for ${definition.name}: ${e.message}`);
+                    `Invalid index definition for ${definition.name}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
             }
         }
     }

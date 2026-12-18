@@ -13,6 +13,8 @@ It also provides an API which may be used by importing a node module.
 > :warn: As of couchbase-index-manager 2.0, the minimum supported version of Couchbase Server is 5.5. For 4.x and 5.0 compatibility,
 > use couchbase-index-manager 1.0.
 
+Requires Node.js 22 or later. The CLI requires Node.js 22.22.2+, 24.15.0+, or 26+.
+
 ## Detailed Documentation
 
 - [couchbase-index-manager programmatic package](./packages/couchbase-index-manager)

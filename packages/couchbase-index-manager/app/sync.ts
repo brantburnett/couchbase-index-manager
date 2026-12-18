@@ -1,5 +1,5 @@
 import chalk from 'chalk';
-import { compact, extend, flatten, isArrayLike } from 'lodash';
+import { compact, extend, flatten } from 'lodash';
 import { DefinitionLoader } from './definition';
 import { IndexManager } from './index-manager';
 import { SyncOptions } from './options';
@@ -14,7 +14,7 @@ export class Sync {
 
     constructor(private manager: IndexManager, path: string | ArrayLike<string>, options?: SyncOptions) {
         this.manager = manager;
-        this.paths = isArrayLike(path) ? Array.from(path) : [path];
+        this.paths = typeof path === 'string' ? [path] : Array.from(path);
         this.options = extend({logger: console}, options);
 
         if (this.paths.find((p) => p === '-')) {
@@ -83,7 +83,8 @@ export class Sync {
                 mutationContext)))));
 
         if (this.options.safe) {
-            mutations = mutations.filter((p) => !p.isSafe());
+            // Only keep mutations which are safe, i.e. won't drop an index
+            mutations = mutations.filter((p) => p.isSafe());
         }
 
         return new Plan(this.manager, mutations, this.options);
