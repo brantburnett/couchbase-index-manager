@@ -1,0 +1,28 @@
+# Changes from example/travel-sample: def_inventory_route_stops nodes node1,node2 -> node2,node3 (move)
+name: def_primary
+is_primary: true
+---
+name: def_airportname 
+index_key:
+- airportname
+---
+name: def_name_type
+index_key:
+- name
+condition: _type = 'User'
+---
+name: def_inventory_hotel_url
+scope: inventory
+collection: hotel
+index_key:
+- url
+---
+name: def_inventory_route_stops
+scope: inventory
+collection: route
+index_key:
+- stops
+num_replica: 1
+nodes:
+- node2.cbindexmgr
+- node3.cbindexmgr

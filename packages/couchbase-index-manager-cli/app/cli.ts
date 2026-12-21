@@ -4,13 +4,14 @@ import { ConnectionInfo, ConnectionManager } from 'couchbase-index-manager';
 import { Sync } from 'couchbase-index-manager';
 import { Validator } from 'couchbase-index-manager';
 import { SyncOptions } from 'couchbase-index-manager';
-import inquirer from 'inquirer';
+import confirm from '@inquirer/confirm';
 
 // We use require since this file is above our TS base path
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const pkg: { version: string } = require('./../package.json');
 
-import 'source-map-support/register';
+// Map stack traces back to the TypeScript sources
+process.setSourceMapsEnabled(true);
 
 function parseBaseOptions(cmd: Command): { cluster: string, username: string, password: string} {
     return {
@@ -22,7 +23,8 @@ function parseBaseOptions(cmd: Command): { cluster: string, username: string, pa
 
 function handleAsync(promise: Promise<any>): void {
     promise.catch((err) => {
-        console.error(chalk.redBright(`${err.stack}`));
+        // Some errors, such as those from the Couchbase SDK, may not have a stack
+        console.error(chalk.redBright(`${err?.stack ?? err}`));
 
         process.exitCode = 1;
     });
@@ -32,13 +34,9 @@ function handleAsync(promise: Promise<any>): void {
  * Presents a confirmation prompt before executing the plan
 */
 async function confirmSync(promptText: string): Promise<boolean> {
-    const answers = await inquirer.prompt({
-        name: 'confirm',
-        type: 'confirm',
+    return await confirm({
         message: promptText,
     });
-
-    return !!answers.confirm;
 }
 
 export function run(): void {
@@ -96,7 +94,8 @@ export function run(): void {
         .option(
             '-t, --build-timeout <timeout>',
             'Seconds to wait for indexes to complete building (default 5m)',
-            /^\d+$/,
+            // Values which are not a whole number are ignored, falling back to the default
+            (value: string, previous: string) => /^\d+$/.test(value) ? value : previous,
             '300')
         .option(
             '-f, --force',
@@ -145,14 +144,14 @@ export function run(): void {
                 return sync.execute();
             });
         })
-        .on('--help', () => {
-            console.log();
-            console.log('  Examples:');
-            console.log();
-            console.log('    $ couchbase-index-manager -c couchbase://localhost -u Administrator -p password sync beer-sample ./directory/');
-            console.log('    $ couchbase-index-manager -c couchbase://localhost -u Administrator -p password sync beer-sample ./directory/file.yaml');
-            console.log('    $ couchbase-index-manager -c couchbase://localhost -u Administrator -p password sync beer-sample ./directory/file.json');
-        });
+        .addHelpText('after', [
+            '',
+            '  Examples:',
+            '',
+            '    $ couchbase-index-manager -c couchbase://localhost -u Administrator -p password sync beer-sample ./directory/',
+            '    $ couchbase-index-manager -c couchbase://localhost -u Administrator -p password sync beer-sample ./directory/file.yaml',
+            '    $ couchbase-index-manager -c couchbase://localhost -u Administrator -p password sync beer-sample ./directory/file.json',
+        ].join('\n'));
 
     handleAsync(program.parseAsync(process.argv));
 }

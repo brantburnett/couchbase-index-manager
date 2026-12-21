@@ -6,8 +6,8 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        # Update 'VARIANT' to pick a Node version: 12, 14, 16
-        VARIANT: '24'
+        # Update 'VARIANT' to pick a Node version: 22, 24, 26
+        VARIANT: '26'
         USER_UID: 1000
         USER_GID: 1000
 
@@ -122,9 +122,9 @@ services:
           break
         done;
         while true; do
-          curl -X POST -u Administrator:password \\
+          curl -sf -X POST -u Administrator:password \\
             http://node1.cbindexmgr:8091/sampleBuckets/install \\
-            -d '["travel-sample", "beer-sample"]' &&
+            -d '[\"travel-sample\", \"beer-sample\"]' &&
           break;
           sleep 3;
         done;

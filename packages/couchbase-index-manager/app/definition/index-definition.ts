@@ -126,16 +126,18 @@ const keys: KeyProcessorSet = {
  * Represents an index
  */
 export class IndexDefinition extends IndexDefinitionBase implements IndexConfigurationBase {
-    is_primary: boolean;
-    index_key: string[];
-    condition?: string;
-    partition?: Partition;
-    manual_replica: boolean;
-    num_replica?: number;
-    nodes?: string[];
-    retain_deleted_xattr: boolean;
-    lifecycle?: Lifecycle;
-    post_process?: PostProcessHandler;
+    // These fields are assigned dynamically by applyOverride via processKey,
+    // so they are declared (not defined) to avoid class field initialization semantics.
+    declare is_primary: boolean;
+    declare index_key: string[];
+    declare condition?: string;
+    declare partition?: Partition;
+    declare manual_replica: boolean;
+    declare num_replica?: number;
+    declare nodes?: string[];
+    declare retain_deleted_xattr: boolean;
+    declare lifecycle?: Lifecycle;
+    declare post_process?: PostProcessHandler;
 
     /**
      * Creates a new IndexDefinition from a simple object map
@@ -354,7 +356,7 @@ export class IndexDefinition extends IndexDefinitionBase implements IndexConfigu
             plan = await manager.getQueryPlan(statement);
         } catch (e) {
             throw new Error(
-                `Invalid index definition for ${this.name}: ${e.message}`);
+                `Invalid index definition for ${this.name}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
         }
 
         this.index_key = (plan.keys || []).map((key) =>
