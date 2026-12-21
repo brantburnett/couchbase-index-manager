@@ -74,8 +74,6 @@ Always verify behavior changes against a real cluster, not only with unit tests.
 ## CI workflow
 
 - `.github/workflows/build.yml` runs `test` (Node.js matrix, lint on 26), then `docker` and `npm` in parallel.
-- Branch protection requires a check named `build`. The `build` job is a gate that fails when any other job
-  fails or is skipped. Keep its name, and add new jobs to its `needs`.
 - npm publishing uses trusted publishing (OIDC), configured on npmjs.com for this workflow file name. Do not
   rename the file or add an npm token.
 - The workflow grants no default token permissions. Each job declares its own.
