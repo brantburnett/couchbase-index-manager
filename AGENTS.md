@@ -79,8 +79,8 @@ Always verify behavior changes against a real cluster, not only with unit tests.
 - npm publishing uses trusted publishing (OIDC), configured on npmjs.com for this workflow file name. Do not
   rename the file or add an npm token.
 - The workflow grants no default token permissions. Each job declares its own.
-- Docker Hub login uses OIDC when the `DOCKERHUB_OIDC_CONNECTIONID` repository variable is set, otherwise the
-  `DOCKER_USERNAME` and `DOCKER_PASSWORD` secrets.
+- Docker Hub login uses the `DOCKER_USERNAME` and `DOCKER_PASSWORD` secrets. Docker Hub OIDC requires an
+  organization, and the image is published under a personal namespace.
 
 ## Dependency and toolchain constraints
 
