@@ -71,6 +71,17 @@ Always verify behavior changes against a real cluster, not only with unit tests.
   lowered `manual_replica` counts. `--safe` removes drops and unsafe updates from the plan.
 - The `--build-timeout` value is ignored (default used) when it is not a whole number.
 
+## CI workflow
+
+- `.github/workflows/build.yml` runs `test` (Node.js matrix, lint on 26), then `docker` and `npm` in parallel.
+- Branch protection requires a check named `build`. The `build` job is a gate that fails when any other job
+  fails or is skipped. Keep its name, and add new jobs to its `needs`.
+- npm publishing uses trusted publishing (OIDC), configured on npmjs.com for this workflow file name. Do not
+  rename the file or add an npm token.
+- The workflow grants no default token permissions. Each job declares its own.
+- Docker Hub login uses OIDC when the `DOCKERHUB_OIDC_CONNECTIONID` repository variable is set, otherwise the
+  `DOCKER_USERNAME` and `DOCKER_PASSWORD` secrets.
+
 ## Dependency and toolchain constraints
 
 - Supported Node.js lines are 22, 24, and 26 (CI tests all three). The Docker image and devcontainer use 26.
