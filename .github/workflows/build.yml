@@ -1,4 +1,4 @@
-name: Docker
+name: Build
 
 on:
   push:
@@ -10,13 +10,18 @@ on:
     branches:
       - main
 
-permissions:
-  id-token: write  # Required for OIDC
-  contents: read
+# No default token permissions; each job requests only what it needs.
+permissions: {}
+
+env:
+  IMAGE_NAME: btburnett3/couchbase-index-manager
+  NX_NO_CLOUD: true
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     strategy:
       matrix:
@@ -24,8 +29,10 @@ jobs:
         node-version: [22, 24, 26]
 
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
@@ -33,57 +40,50 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
-      - name: Test
-        run: npm test
-
-  build:
-    runs-on: ubuntu-latest
-    needs: test
-
-    steps:
-      - uses: actions/checkout@v6
-      - name: Get version
-        id: get_version
-        run: echo "RELEASE_VERSION=${GITHUB_REF#refs/*/}" >> $GITHUB_OUTPUT
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 26
-          registry-url: 'https://registry.npmjs.org'
-          cache: 'npm'
-      - name: Restore
-        run: npm ci
-
-      - name: Build
-        run: npm run build
       - name: Lint
+        if: matrix.node-version == 26
         run: npm run lint
       - name: Test
         run: npm test
 
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    permissions:
+      contents: read
+      id-token: write      # Sigstore signing of attestations
+      attestations: write  # Store build provenance attestations
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@v4
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
+
       - name: Login to Docker Hub
-        uses: docker/login-action@v3
-        if: ${{ github.event_name != 'pull_request' && github.actor != 'dependabot[bot]' }}
+        if: github.event_name != 'pull_request' && github.actor != 'dependabot[bot]'
+        uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Docker metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
-          images: btburnett3/couchbase-index-manager
+          images: ${{ env.IMAGE_NAME }}
           tags: |
             type=ref,event=branch
             type=ref,event=pr
             type=semver,pattern={{version}},prefix=
             type=semver,pattern={{major}}.{{minor}},prefix=
       - name: Docker Build
-        uses: docker/build-push-action@v6
+        id: build
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -91,15 +91,67 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
-          provenance: true
+          # BuildKit SLSA provenance and SPDX SBOM attestations, stored with the image in the registry
+          provenance: mode=max
           sbom: true
           cache-to: type=inline
-          cache-from: type=registry,ref=brantburnett/couchbase-index-manager:main
+          cache-from: type=registry,ref=${{ env.IMAGE_NAME }}:main
+
+      # Sigstore-signed provenance, stored in GitHub and pushed to Docker Hub.
+      # Verify with: gh attestation verify oci://docker.io/btburnett3/couchbase-index-manager:<tag> -R brantburnett/couchbase-index-manager
+      - name: Attest image provenance
+        if: github.event_name != 'pull_request'
+        uses: actions/attest@v4
+        with:
+          subject-name: docker.io/${{ env.IMAGE_NAME }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+          # Storage records are only supported for organization-owned repositories
+          create-storage-record: false
+
+  npm:
+    runs-on: ubuntu-latest
+    needs: test
+    permissions:
+      contents: read
+      id-token: write      # npm trusted publishing (provenance) and Sigstore signing of attestations
+      attestations: write  # Store build provenance attestations
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          registry-url: 'https://registry.npmjs.org'
+          cache: 'npm'
+      - name: Restore
+        run: npm ci
+
+      - name: Set version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: npm run lerna -- version "$GITHUB_REF_NAME" --no-git-tag-version --exact -y
+
+      - name: Build
+        run: npm run build
+      - name: Pack
+        run: |
+          mkdir -p npm-packages
+          npm pack --workspaces --pack-destination npm-packages
+
+      # Sigstore-signed provenance for the exact tarballs that are archived or published.
+      # Verify with: gh attestation verify <file>.tgz -R brantburnett/couchbase-index-manager
+      - name: Attest package provenance
+        if: github.event_name != 'pull_request'
+        uses: actions/attest@v4
+        with:
+          subject-path: npm-packages/*.tgz
 
       - name: Publish to NPM
-        if: startsWith(github.ref, 'refs/tags/') # Only on tags
+        if: startsWith(github.ref, 'refs/tags/')
         run: |
-          VERSION="${{ steps.get_version.outputs.RELEASE_VERSION }}"
+          VERSION="$GITHUB_REF_NAME"
           # Determine npm tag based on version
           if [[ $VERSION == *"-"* ]]; then
             # Extract prerelease identifier (e.g., "beta" from "2.2.0-beta0002")
@@ -108,23 +160,17 @@ jobs:
           else
             TAG="latest"
           fi
-          
-          npm run lerna -- version $VERSION --no-git-tag-version --exact -y &&
-          pushd packages/couchbase-index-manager && npm publish --access public --tag $TAG && popd &&
-          pushd packages/couchbase-index-manager-cli && npm publish --access public --tag $TAG && popd
+
+          # Publish the library before the CLI, which depends on it
+          npm publish "npm-packages/couchbase-index-manager-$VERSION.tgz" --access public --tag "$TAG"
+          npm publish "npm-packages/couchbase-index-manager-cli-$VERSION.tgz" --access public --tag "$TAG"
         env:
           NPM_CONFIG_PROVENANCE: true
 
-      - name: Pack NPM
-        if: ${{!startsWith(github.ref, 'refs/tags/')}} # Only on non-tags
-        run: |
-          pushd packages/couchbase-index-manager && npm pack && popd &&
-          pushd packages/couchbase-index-manager-cli && npm pack && popd
       - name: Archive
-        if: ${{!startsWith(github.ref, 'refs/tags/')}} # Only on non-tags
-        uses: actions/upload-artifact@v4
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/upload-artifact@v7
         with:
           name: npm-packages
-          path: |
-            packages/couchbase-index-manager/*.tgz
-            packages/couchbase-index-manager-cli/*.tgz
+          path: npm-packages/*.tgz
+
