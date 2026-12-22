@@ -161,9 +161,10 @@ jobs:
             TAG="latest"
           fi
 
-          # Publish the library before the CLI, which depends on it
-          npm publish "npm-packages/couchbase-index-manager-$VERSION.tgz" --access public --tag "$TAG"
-          npm publish "npm-packages/couchbase-index-manager-cli-$VERSION.tgz" --access public --tag "$TAG"
+          # Publish the library before the CLI, which depends on it.
+          # The leading "./" is required. Without it npm parses "dir/file.tgz" as a GitHub owner/repo shorthand.
+          npm publish "./npm-packages/couchbase-index-manager-$VERSION.tgz" --access public --tag "$TAG"
+          npm publish "./npm-packages/couchbase-index-manager-cli-$VERSION.tgz" --access public --tag "$TAG"
         env:
           NPM_CONFIG_PROVENANCE: true
 
